@@ -1,0 +1,948 @@
+<title>Internal AI Audit Agent — System Architecture</title>
+<style>
+  :root {
+    --paper:#F6F7F9; --card:#FFFFFF; --card-2:#FBFCFD;
+    --ink:#16202E; --ink-soft:#37424F; --muted:#697585; --faint:#98A2AF;
+    --line:#E4E8ED; --line-strong:#CFD6DE;
+    --accent:#1C5A72; --accent-ink:#123f51; --accent-wash:#E7EFF3;
+    --pass:#2E7D5B; --pass-wash:#E6F2EB;
+    --warn:#9C6A12; --warn-wash:#F6EEDD;
+    --crit:#A93B30; --crit-wash:#F7E7E4;
+    --peri:#5E4B93; --peri-wash:#EDE9F6;
+    --serif:ui-serif,"New York",Georgia,"Times New Roman",serif;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --maxw:1080px; --readw:730px;
+    --r:10px; --r-sm:7px;
+    --sh:0 1px 2px rgba(20,32,46,.04),0 4px 16px rgba(20,32,46,.05);
+  }
+  :root, :root[data-theme="dark"], :root[data-theme="light"]{
+    color-scheme: light;
+  }
+  :root, :root[data-theme="dark"], :root[data-theme="light"]{
+    --paper:#F6F7F9; --card:#FFFFFF; --card-2:#FBFCFD;
+    --ink:#16202E; --ink-soft:#37424F; --muted:#697585; --faint:#98A2AF;
+    --line:#E4E8ED; --line-strong:#CFD6DE;
+    --accent:#1C5A72; --accent-ink:#123f51; --accent-wash:#E7EFF3;
+    --pass:#2E7D5B; --pass-wash:#E6F2EB;
+    --warn:#9C6A12; --warn-wash:#F6EEDD;
+    --crit:#A93B30; --crit-wash:#F7E7E4;
+    --peri:#5E4B93; --peri-wash:#EDE9F6;
+    --sh:0 1px 2px rgba(20,32,46,.04),0 4px 16px rgba(20,32,46,.05);
+  }
+
+  *{box-sizing:border-box}
+  body{background:var(--paper);color:var(--ink-soft);font-family:var(--sans);
+    line-height:1.62;font-size:16px;-webkit-font-smoothing:antialiased;margin:0}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
+
+  /* ---- top nav ---- */
+  nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--paper) 88%,transparent);
+    backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;gap:6px;height:52px;overflow-x:auto}
+  nav .brand{font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--accent);font-weight:600;white-space:nowrap;margin-right:auto;padding-right:14px}
+  nav a{font-size:.82rem;color:var(--muted);text-decoration:none;padding:5px 9px;border-radius:6px;white-space:nowrap}
+  nav a:hover{color:var(--ink);background:var(--accent-wash)}
+  nav a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  /* ---- masthead ---- */
+  header.mast{border-bottom:1px solid var(--line);background:
+    linear-gradient(180deg,var(--card-2),transparent)}
+  .mast .wrap{padding-top:56px;padding-bottom:44px}
+  .eyebrow{font-family:var(--mono);font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--accent);font-weight:600;margin:0 0 18px}
+  h1{font-family:var(--serif);font-weight:600;color:var(--ink);font-size:clamp(2rem,4.6vw,3.05rem);
+    line-height:1.06;letter-spacing:-.015em;margin:0 0 18px;text-wrap:balance;max-width:16ch}
+  .lede{font-size:clamp(1.05rem,2vw,1.2rem);color:var(--ink-soft);max-width:60ch;margin:0 0 26px}
+  .lede b{color:var(--ink);font-weight:600}
+  .badges{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;padding:5px 11px;border-radius:999px;
+    border:1px solid var(--line-strong);background:var(--card);color:var(--ink-soft)}
+  .badge.adv{border-color:color-mix(in srgb,var(--crit) 40%,var(--line));background:var(--crit-wash);color:var(--crit)}
+  .badge .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .meta{margin-top:24px;font-family:var(--mono);font-size:.74rem;color:var(--faint);
+    display:flex;gap:18px;flex-wrap:wrap}
+
+  /* ---- sections ---- */
+  section{padding:56px 0;border-bottom:1px solid var(--line)}
+  section:last-of-type{border-bottom:0}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:8px}
+  .sec-num{font-family:var(--mono);font-size:.8rem;color:var(--accent);font-weight:600;
+    flex:none;padding-top:.15em}
+  h2{font-family:var(--serif);font-weight:600;color:var(--ink);font-size:clamp(1.5rem,3vw,2rem);
+    line-height:1.12;letter-spacing:-.01em;margin:0;text-wrap:balance}
+  .sec-intro{max-width:var(--readw);color:var(--ink-soft);margin:14px 0 30px}
+  .sec-intro.tight{margin-bottom:22px}
+  h3{font-family:var(--sans);font-weight:650;color:var(--ink);font-size:1.02rem;
+    letter-spacing:-.005em;margin:0 0 8px}
+  p{margin:0 0 14px}
+  .readcol{max-width:var(--readw)}
+  strong{color:var(--ink);font-weight:600}
+  code,.k{font-family:var(--mono);font-size:.86em;background:var(--accent-wash);color:var(--accent-ink);
+    padding:1px 6px;border-radius:5px;white-space:nowrap}
+
+  /* ---- principle cards ---- */
+  .grid{display:grid;gap:14px}
+  .g5{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--sh)}
+  .card .pn{font-family:var(--mono);font-size:.72rem;color:var(--accent);font-weight:600;letter-spacing:.08em}
+  .card h3{margin-top:9px;font-size:.98rem}
+  .card p{font-size:.9rem;color:var(--muted);margin:0}
+  .card .src{margin-top:10px;font-size:.72rem;font-family:var(--mono);color:var(--faint)}
+
+  /* ---- layer stack ---- */
+  .stack{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);
+    border-radius:var(--r);padding:14px;background:var(--card-2)}
+  .layer{border:1px solid var(--line);background:var(--card);border-radius:var(--r-sm);
+    padding:13px 15px;box-shadow:var(--sh)}
+  .layer .lh{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+  .layer .tag{font-family:var(--mono);font-size:.68rem;text-transform:uppercase;letter-spacing:.1em;
+    color:var(--accent);font-weight:600}
+  .layer .ld{font-size:.8rem;color:var(--faint);margin-left:auto}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{font-size:.8rem;padding:4px 10px;border-radius:6px;background:var(--accent-wash);
+    color:var(--accent-ink);border:1px solid color-mix(in srgb,var(--accent) 18%,transparent)}
+  .chip.n{background:var(--card-2);color:var(--ink-soft);border-color:var(--line-strong)}
+  .layer.peri{border-color:color-mix(in srgb,var(--peri) 45%,var(--line));
+    border-style:dashed;border-width:1.5px;background:var(--peri-wash)}
+  .layer.peri .tag{color:var(--peri)}
+  .layer.peri .chip{background:color-mix(in srgb,var(--peri) 14%,var(--card));
+    color:var(--peri);border-color:color-mix(in srgb,var(--peri) 35%,transparent)}
+  .flowline{text-align:center;color:var(--peri);font-family:var(--mono);font-size:.8rem;padding:2px 0}
+
+  /* ---- lifecycle ---- */
+  .scrollx{overflow-x:auto;padding-bottom:8px;margin:0 -4px}
+  .phases{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(184px,1fr);gap:0;
+    min-width:min-content;align-items:stretch}
+  .phase{position:relative;padding:16px 15px 15px;border:1px solid var(--line);background:var(--card);
+    border-right:0}
+  .phase:first-child{border-top-left-radius:var(--r);border-bottom-left-radius:var(--r)}
+  .phase:last-child{border-right:1px solid var(--line);border-top-right-radius:var(--r);border-bottom-right-radius:var(--r)}
+  .phase .pid{font-family:var(--mono);font-size:.72rem;font-weight:700;color:var(--accent);letter-spacing:.05em}
+  .phase h4{font-family:var(--sans);font-size:.9rem;font-weight:650;color:var(--ink);margin:7px 0 6px;line-height:1.25}
+  .phase .step{font-size:.76rem;color:var(--muted);margin:0 0 10px;line-height:1.4}
+  .phase .out{font-size:.76rem;color:var(--ink-soft);border-top:1px dashed var(--line-strong);padding-top:9px;line-height:1.4}
+  .phase .out b{display:block;font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);
+    font-weight:600;margin-bottom:3px;font-family:var(--mono)}
+  .phase .avail{position:absolute;top:14px;right:13px;width:9px;height:9px;border-radius:50%}
+  .av-full{background:var(--pass)} .av-part{background:var(--warn)} .av-none{background:var(--line-strong)}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.78rem;color:var(--muted);margin-top:14px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+  .spine{margin-top:14px;border:1.5px solid color-mix(in srgb,var(--accent) 30%,var(--line));
+    border-radius:var(--r);background:linear-gradient(180deg,var(--accent-wash),var(--card));padding:16px}
+  .spine .sh{font-family:var(--mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.12em;
+    color:var(--accent);font-weight:600;margin-bottom:10px}
+  .spine-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .spine-node{background:var(--card);border:1px solid var(--line-strong);border-radius:7px;
+    padding:8px 12px;font-size:.84rem;color:var(--ink);box-shadow:var(--sh)}
+  .spine-node b{color:var(--accent);font-family:var(--mono);font-size:.72rem;display:block}
+  .arrow{color:var(--faint);font-family:var(--mono);font-weight:700}
+  .feedback{margin-top:12px;font-size:.82rem;color:var(--muted);display:flex;gap:9px;align-items:flex-start}
+  .feedback .fb{color:var(--accent);font-family:var(--mono);font-weight:700;flex:none}
+
+  /* ---- audit cycle (deep) ---- */
+  .cycle{display:flex;flex-direction:column}
+  .stage{display:grid;grid-template-columns:44px 1fr;gap:16px;padding-bottom:26px}
+  .stage .rail{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .sid{width:40px;height:40px;border-radius:50%;background:var(--accent);color:#fff;font-family:var(--mono);
+    font-weight:700;font-size:.95rem;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:var(--sh)}
+  .stage .stem{flex:1;width:2px;background:var(--line);border-radius:2px;min-height:14px}
+  .stage:last-child{padding-bottom:0}
+  .stage:last-child .stem{display:none}
+  .stage .body{min-width:0;padding-top:4px}
+  .stage h3{font-family:var(--serif);font-weight:600;font-size:1.22rem;color:var(--ink);margin:0 0 4px;letter-spacing:-.01em}
+  .stage .who{font-size:.82rem;color:var(--muted);margin:0 0 12px}
+  .stage .who b{color:var(--accent);font-weight:600}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .room,.role{border-radius:var(--r-sm);padding:13px 15px}
+  .room{background:var(--card-2);border:1px solid var(--line)}
+  .role{background:var(--accent-wash);border:1px solid color-mix(in srgb,var(--accent) 18%,transparent)}
+  .room .lbl,.role .lbl{font-family:var(--mono);font-size:.64rem;text-transform:uppercase;letter-spacing:.11em;
+    font-weight:600;margin-bottom:7px;display:block}
+  .room .lbl{color:var(--muted)} .role .lbl{color:var(--accent)}
+  .room p,.role p{margin:0 0 8px;color:var(--ink-soft);font-size:.86rem;line-height:1.5}
+  .room p:last-child,.role p:last-child{margin-bottom:0}
+  .room b,.role b{color:var(--ink);font-weight:600}
+  .num{font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:.82em;color:var(--accent-ink);
+    background:var(--card);padding:0 4px;border-radius:4px}
+  .termrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+  .term{font-family:var(--mono);font-size:.71rem;background:var(--card);border:1px solid var(--line-strong);
+    color:var(--ink-soft);padding:2px 8px;border-radius:5px;white-space:nowrap}
+  .term.f{color:var(--peri);border-color:color-mix(in srgb,var(--peri) 35%,transparent);background:var(--peri-wash)}
+  .term.hot{color:var(--crit);border-color:color-mix(in srgb,var(--crit) 35%,transparent);background:var(--crit-wash)}
+  @media (max-width:640px){.cols{grid-template-columns:1fr}}
+
+  /* ---- tables ---- */
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--card);box-shadow:var(--sh)}
+  table{border-collapse:collapse;width:100%;min-width:560px;font-size:.88rem}
+  th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-family:var(--mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--muted);font-weight:600;background:var(--card-2);position:sticky;top:0}
+  tbody tr:last-child td,tr:last-child td{border-bottom:0}
+  td b{color:var(--ink)}
+  td .k{font-size:.8rem}
+  .tnum{font-variant-numeric:tabular-nums}
+
+  /* ---- data model ---- */
+  .tenant{display:flex;flex-direction:column;gap:0;border:1px solid var(--line);border-radius:var(--r);
+    overflow:hidden;background:var(--card);box-shadow:var(--sh)}
+  .trow{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}
+  .trow:last-child{border-bottom:0}
+  .trow .lvl{font-family:var(--mono);font-size:.68rem;color:var(--faint);width:74px;flex:none;text-transform:uppercase;letter-spacing:.06em}
+  .trow .nm{font-weight:650;color:var(--ink);font-size:.92rem}
+  .trow .ds{color:var(--muted);font-size:.84rem;margin-left:auto;text-align:right}
+  .trow.l0{background:var(--accent-wash)}
+  .trow.l1{padding-left:34px} .trow.l2{padding-left:54px} .trow.l3{padding-left:74px}
+  .tbar{width:3px;align-self:stretch;background:var(--accent);border-radius:3px;flex:none;opacity:.5}
+
+  .entity{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:15px;box-shadow:var(--sh)}
+  .entity .en{font-family:var(--mono);font-size:.86rem;font-weight:700;color:var(--accent);margin-bottom:3px}
+  .entity .ed{font-size:.8rem;color:var(--muted);margin-bottom:11px}
+  .fields{display:flex;flex-direction:column;gap:5px}
+  .fld{display:flex;gap:8px;font-size:.8rem;align-items:baseline}
+  .fld .fk{font-family:var(--mono);color:var(--ink);font-size:.76rem;min-width:96px;flex:none}
+  .fld .fv{color:var(--muted)}
+  .rel{display:inline-block;font-size:.7rem;font-family:var(--mono);color:var(--peri);
+    background:var(--peri-wash);padding:1px 6px;border-radius:4px}
+
+  /* ---- perimeter diagram ---- */
+  .perimeter{border:1.5px dashed color-mix(in srgb,var(--peri) 55%,var(--line));border-radius:var(--r);
+    padding:16px;background:var(--peri-wash)}
+  .perimeter .pt{font-family:var(--mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.12em;
+    color:var(--peri);font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .gate{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:12px;align-items:center}
+  .gate .box{background:var(--card);border:1px solid var(--line-strong);border-radius:var(--r-sm);
+    padding:12px;text-align:center;font-size:.82rem}
+  .gate .box b{display:block;color:var(--ink);margin-bottom:3px;font-size:.86rem}
+  .gate .box small{color:var(--muted);font-size:.74rem;line-height:1.35;display:block}
+  .gate .box.ext{border-style:dashed;background:transparent}
+  .gate .ar{font-family:var(--mono);color:var(--peri);font-weight:700;font-size:1rem;text-align:center}
+  .note{margin-top:12px;font-size:.82rem;color:var(--muted);display:flex;gap:8px}
+  .note .ni{color:var(--peri);flex:none;font-weight:700}
+
+  /* ---- two-col det ---- */
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .col{border:1px solid var(--line);border-radius:var(--r);padding:16px;background:var(--card);box-shadow:var(--sh)}
+  .col.det{border-top:3px solid var(--pass)}
+  .col.llm{border-top:3px solid var(--accent)}
+  .col .ct{font-family:var(--mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;font-weight:600;margin-bottom:4px}
+  .col.det .ct{color:var(--pass)} .col.llm .ct{color:var(--accent)}
+  .col .cs{font-size:.82rem;color:var(--muted);margin-bottom:12px}
+  .col ul{margin:0;padding-left:18px;font-size:.86rem;color:var(--ink-soft)}
+  .col ul li{margin-bottom:6px}
+  .rule{margin-top:16px;border:1px solid var(--line-strong);border-radius:var(--r-sm);padding:12px 14px;
+    background:var(--card-2);font-size:.86rem}
+  .rule b{color:var(--ink)}
+  .outshape{font-family:var(--mono);font-size:.82rem;color:var(--accent-ink);background:var(--accent-wash);
+    padding:10px 13px;border-radius:var(--r-sm);margin-top:12px;display:inline-block}
+
+  /* ---- open decisions ---- */
+  .qlist{display:flex;flex-direction:column;gap:10px}
+  .q{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--warn);
+    border-radius:var(--r-sm);padding:13px 15px;box-shadow:var(--sh)}
+  .q .qi{font-family:var(--mono);font-size:.74rem;color:var(--warn);font-weight:700;flex:none;padding-top:1px}
+  .q .qt{font-size:.9rem}
+  .q .qt b{color:var(--ink)}
+
+  footer{padding:34px 0 60px;color:var(--faint);font-size:.8rem;font-family:var(--mono)}
+  footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+
+  @media (max-width:640px){
+    .split{grid-template-columns:1fr}
+    .gate{grid-template-columns:1fr;gap:8px}
+    .gate .ar{transform:rotate(90deg)}
+    .trow .ds{display:none}
+    section{padding:44px 0}
+  }
+  @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+  html{scroll-behavior:smooth;scroll-padding-top:64px}
+  a{color:var(--accent)}
+</style>
+
+<nav>
+  <div class="wrap">
+    <span class="brand">Internal AI Audit · Architecture</span>
+    <a href="#principles">Principles</a>
+    <a href="#lifecycle">Audit cycle</a>
+    <a href="#spine">Spine</a>
+    <a href="#layers">Layers</a>
+    <a href="#data">Data model</a>
+    <a href="#components">Components</a>
+    <a href="#perimeter">Confidentiality</a>
+    <a href="#determinism">Determinism</a>
+    <a href="#tools">Tools</a>
+    <a href="#stack">Build order</a>
+    <a href="#open">Open</a>
+  </div>
+</nav>
+
+<header class="mast">
+  <div class="wrap">
+    <p class="eyebrow">System Architecture · v0.1 · Design draft</p>
+    <h1>An AI internal-audit agent that runs the engagement, and remembers.</h1>
+    <p class="lede">A multi-tenant system for CA firms that follows the real audit lifecycle end to end,
+      from <b>engagement letter</b> to <b>reporting</b>, and turns every engagement into structured,
+      traceable <b>audit memory</b> that powers recurring-issue detection and pre-findings in later years.
+      Built in phases, in the order a statutory auditor actually works.</p>
+    <div class="badges">
+      <span class="badge adv"><span class="dot"></span>Advisory only — a CA reviews and signs every output</span>
+      <span class="badge">Multi-tenant · firm → client → engagement</span>
+      <span class="badge">Confidentiality-ready seams</span>
+    </div>
+    <div class="meta">
+      <span>Domain: Internal audit (India · ICAI SIA / Companies Act)</span>
+      <span>Grounded in: practitioner interview + STAIR brief</span>
+    </div>
+  </div>
+</header>
+
+<section id="principles">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">01</span><h2>Five non-negotiables</h2></div>
+    <p class="sec-intro">Four come from the STAIR brief; the fifth is the loudest signal from the practitioner
+      interview. Every downstream choice serves these — they are the acceptance criteria, not decoration.</p>
+    <div class="grid g5">
+      <div class="card">
+        <div class="pn">P1</div><h3>Advisory only</h3>
+        <p>The agent drafts; a Chartered Accountant reviews and signs. It never approves exceptions, overrides
+          controls, suppresses findings, or concludes fraud.</p>
+        <div class="src">STAIR brief · human oversight</div>
+      </div>
+      <div class="card">
+        <div class="pn">P2</div><h3>Traceability</h3>
+        <p>Every claim traces to a source document and location. No finding, number, or recommendation exists
+          without a citation back to evidence.</p>
+        <div class="src">brief · explainability</div>
+      </div>
+      <div class="card">
+        <div class="pn">P3</div><h3>Determinism</h3>
+        <p>Same inputs, same outputs. Sampling, scoring and math live in a deterministic layer; the LLM is
+          confined to grounded extraction and drafting.</p>
+        <div class="src">brief · reproducibility · KPMG Clara is "logic-based"</div>
+      </div>
+      <div class="card">
+        <div class="pn">P4</div><h3>Confidentiality perimeter</h3>
+        <p>Client data lives inside a controlled boundary. Anything leaving it crosses one narrow, redacting,
+          fully-logged gate.</p>
+        <div class="src">interview · UPSI · the ChatGPT leak</div>
+      </div>
+      <div class="card">
+        <div class="pn">P5</div><h3>Hard tenant isolation</h3>
+        <p>Firm → client → engagement. One client's data and audit memory are never visible to another.
+          "Can't even forward to my own team."</p>
+        <div class="src">interview · tenancy</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="lifecycle">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">02</span><h2>The audit cycle, as it actually runs</h2></div>
+    <p class="sec-intro">Reconstructed from a KPMG statutory-audit associate's end-to-end walkthrough. This is the
+      real mechanics, not a textbook diagram: the costing that decides the team, the PBC list mapped to exact
+      Companies Act forms, the walkthrough → RCM → D&amp;I → ToE control chain, substantive analytics and voucher
+      verification, MUS and materiality, the bank-tracing grind, and the review-sign-escalate tail. For each stage,
+      what happens <b>in the room</b>, and where the <b>agent</b> assists, advisory only.</p>
+
+    <div class="cycle">
+
+      <div class="stage">
+        <div class="rail"><div class="sid">A</div><div class="stem"></div></div>
+        <div class="body">
+          <h3>Win &amp; accept the engagement</h3>
+          <p class="who">Owner: <b>Partner</b> · private clients start early June</p>
+          <div class="cols">
+            <div class="room"><span class="lbl">In the room</span>
+              <p>Partner pitches, wins the engagement, the board approves, work begins. But acceptance is a
+                risk decision first: <b>will the firm take this client on?</b> High-risk entities, hawala
+                transactions, unaccounted "black" money, get declined by the big firms and land with mid- or
+                small-size firms instead.</p>
+              <p>The <b>engagement letter</b> defines everything: what will be done and how, management's
+                responsibilities, the auditor's responsibilities, and the full scope.</p></div>
+            <div class="role"><span class="lbl">Agent's role</span>
+              <p>Draft the engagement letter / IA charter against <b>ICAI SIA 120</b> and <b>SA 210</b>
+                components. Surface client-acceptance risk factors from public filings (litigation, promoter
+                history, sector risk) as an advisory acceptance memo, the CA decides.</p></div>
+          </div>
+          <div class="termrow"><span class="term">SA 210</span><span class="term">ICAI SIA 120</span>
+            <span class="term">engagement letter</span><span class="term">client acceptance</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="sid">B</div><div class="stem"></div></div>
+        <div class="body">
+          <h3>Cost it, then staff it</h3>
+          <p class="who">Costing drives the team, not the other way round · planning is continuous (<b>SA 300</b>)</p>
+          <div class="cols">
+            <div class="room"><span class="lbl">In the room</span>
+              <p>Costing comes first: can this be done in the time available? Billing is overhead-allocated per
+                hour, article <span class="num">₹1,200</span>, senior <span class="num">₹3,000</span>,
+                manager <span class="num">₹8,000</span>, and an engagement is profitable at
+                <span class="num">50%</span> recovery.</p>
+              <p>You estimate <b>budgeted hours</b> up front (say <span class="num">1,000</span>), split them
+                across an article / assistant manager / senior, derive per-day hours from the financials, and
+                get costing. If it runs high, ask the client to raise fees before starting. Real case: a
+                <span class="num">₹407 cr</span> startup at a <span class="num">₹25 L</span> fee, done by three
+                (two articles, one senior); the next year transactions turned complex, so an assistant manager
+                was added and the senior moved to another engagement.</p></div>
+            <div class="role"><span class="lbl">Agent's role</span>
+              <p>Build the budget from budgeted-hours × a configurable <b>rate card</b>, model recovery %,
+                and propose a team mix. Because planning is continuous, <b>recompute</b> when scope grows
+                mid-engagement and flag a fee revision.</p></div>
+          </div>
+          <div class="termrow"><span class="term">budgeted hours</span><span class="term">rate card</span>
+            <span class="term">recovery %</span><span class="term">SA 300</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="sid">C</div><div class="stem"></div></div>
+        <div class="body">
+          <h3>Open the field, get the records</h3>
+          <p class="who">On the client's premises · everything electronic</p>
+          <div class="cols">
+            <div class="room"><span class="lbl">In the room</span>
+              <p>The team works at the client's site, not the firm's office, on-site pays off: a request that
+                would take ten days by email ("still searching, can't find it") gets pulled from the laptop on
+                the spot. Data arrives by mail or ERP <b>view-access</b> (exportable; edit-access denied);
+                nothing is physical.</p>
+              <p>First two asks: <b>minutes of meetings</b> (board, AGM, EGM, CSR and other committees) and
+                the <b>financials</b>. Minutes must be signed within 3 days and time-stamped (Companies Act),
+                and they reveal what the board decided, any fraud, and forward prospects. Minutes come first.</p></div>
+            <div class="role"><span class="lbl">Agent's role</span>
+              <p>Ingest financials, including <b>XBRL</b> across both the <span class="num">in-bse-fin</span>
+                and <span class="num">in-capmkt</span> namespaces. Read minutes to extract board decisions,
+                related-party dealings, fraud signals and forward-looking prospects, each linked to its
+                source paragraph.</p></div>
+          </div>
+          <div class="termrow"><span class="term f">MGT-8 minutes</span><span class="term">board / AGM / EGM</span>
+            <span class="term">ERP view-access</span><span class="term">XBRL</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="sid">D</div><div class="stem"></div></div>
+        <div class="body">
+          <h3>Decide the approach, caption by caption</h3>
+          <p class="who">Movement-driven · industry-shaped</p>
+          <div class="cols">
+            <div class="room"><span class="lbl">In the room</span>
+              <p>Walk the financials in Accounting-Standards order, share capital → reserves → liabilities →
+                P&amp;L → cash flow, and let <b>movements</b> set the work: share capital up means a share
+                issue to test; securities premium up pulls in <b>Section 52</b>; borrowings up means "from
+                where?", car / bank / NBFC loan, debentures, CCPS, each with its own ROC intimation and
+                trustee / NDA agreements.</p>
+              <p><b>Nature of the industry</b> shapes focus. PC Jeweller does both manufacturing and trade:
+                big PPE, heavy trade receivables, certification costs, and a jewellery management system
+                (JMS/DMS) whose reports must themselves be tested.</p></div>
+            <div class="role"><span class="lbl">Agent's role</span>
+              <p>Run caption-movement analysis on the financials, tie each material movement to the
+                compliance and testing it triggers, and apply industry-factor templates to propose a per-caption
+                approach memo for the CA to tune.</p></div>
+          </div>
+          <div class="termrow"><span class="term">caption movement</span><span class="term f">Section 52</span>
+            <span class="term">industry factors</span><span class="term">CCPS / debentures</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="sid">E</div><div class="stem"></div></div>
+        <div class="body">
+          <h3>Build the PBC list, standards-mapped</h3>
+          <p class="who">PBC = Provided By Client · one mutual cut-off date</p>
+          <div class="cols">
+            <div class="room"><span class="lbl">In the room</span>
+              <p>For each area you fix the procedure, list the data needed, and agree one cut-off date by which
+                the client provides it, then push hard on that PBC. The list is standards-driven: you know the
+                form for each compliance. Share issue → <b>PAS-3</b> (return of allotment); annual return →
+                <b>MGT-7</b>; register of members → the members register; every Companies Act compliance maps
+                to a form (the Act's PDF is the master list), and you only ask for what's applicable.</p>
+              <p>It matters because it flows into contingent liabilities, correct penalty booking and
+                disclosures. Example: PPE hinges on the <b>FAR</b> (Fixed Asset Register), due on the 10th, then
+                depreciation recalculation, capitalization checks, and repair-vs-capital classification.</p></div>
+            <div class="role"><span class="lbl">Agent's role</span>
+              <p>Generate the PBC list from the approach memo, <b>auto-map each item to its Companies Act
+                form</b>, and run a document tracker with due dates and chase-status, the "gentle-but-relentless"
+                follow-up the auditor does by hand today.</p></div>
+          </div>
+          <div class="termrow"><span class="term f">PAS-3</span><span class="term f">MGT-7</span>
+            <span class="term f">FAR register</span><span class="term">PBC cut-off</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="sid">F</div><div class="stem"></div></div>
+        <div class="body">
+          <h3>Risk assessment: walkthroughs &amp; the RCM</h3>
+          <p class="who">Risk-assessment procedures under <b>SA 315</b> · articles do walkthroughs, seniors take complex</p>
+          <div class="cols">
+            <div class="room"><span class="lbl">In the room</span>
+              <p>Sit with the <b>control owner</b> (the approver) and take the process start-to-end. HR, for
+                instance: how someone is hired (referral, walk-in…), payroll processing, full-and-final,
+                termination, PIP. From the <b>Risk Control Matrix</b> you identify <b>process risk points</b>,
+                then the <b>risk of material misstatement</b>, then the control placed on it.</p>
+              <p>Every walkthrough is documented as evidence into the audit file, hire traced to its source, to
+                salary, to CTC, to the employment-letter clause. Work is allocated from day one by knowledge;
+                seniors take the complex pieces (transfer-pricing compliance, high-risk areas).</p></div>
+            <div class="role"><span class="lbl">Agent's role</span>
+              <p>Draft walkthrough narratives from interview notes and documents, assemble the <b>RCM</b>, map
+                each process risk point → RMM → control, and auto-link the supporting evidence so the audit file
+                builds itself as you go.</p></div>
+          </div>
+          <div class="termrow"><span class="term">SA 315</span><span class="term">walkthrough</span>
+            <span class="term">RCM</span><span class="term">process risk point → RMM</span>
+            <span class="term">control owner</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="sid">G</div><div class="stem"></div></div>
+        <div class="body">
+          <h3>Test of controls: D&amp;I + ToE</h3>
+          <p class="who">Controls effective → rely → less substantive · controls fail → more substantive</p>
+          <div class="cols">
+            <div class="room"><span class="lbl">In the room</span>
+              <p><b>Design &amp; Implementation</b> covers manual controls (the IT team handles automated ones).
+                Automated: an Oracle entry the senior approves in-system. Manual: an emailed calculation the
+                senior replies "approved", a maker-checker. D&amp;I checks the design (is maker-checker present?
+                are maker and approver competent for the task?) and that it's implemented on the right risk
+                point, one sample for the whole process.</p>
+              <p><b>Test of Effectiveness</b> then takes <span class="num">25</span> samples, or
+                <span class="num">45</span> where base risk is high, per the <b>ICAI guidance note on internal
+                controls</b>. Revenue is treated as high-risk on every client (management incentive to inflate),
+                so it gets the larger sample.</p></div>
+            <div class="role"><span class="lbl">Agent's role</span>
+              <p>Select samples <b>deterministically</b> by risk tier, draft the D&amp;I assessment and the ToE
+                workpapers, and log exceptions, feeding the effectiveness conclusion that decides how much
+                substantive work follows.</p></div>
+          </div>
+          <div class="termrow"><span class="term">D&amp;I</span><span class="term">ToE</span>
+            <span class="term">maker-checker</span><span class="term hot">revenue = high risk</span>
+            <span class="term">25 / 45 samples</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="sid">H</div><div class="stem"></div></div>
+        <div class="body">
+          <h3>Substantive: analytics + test of detail</h3>
+          <p class="who">Comfort on the numbers · <b>risk-based</b>, reasonable assurance, true &amp; fair</p>
+          <div class="cols">
+            <div class="room"><span class="lbl">In the room</span>
+              <p><b>Substantive analytical procedures</b>: build expense trends, develop an expectation (history
+                shows 5–10% growth, so deviation flags a possible misstatement), analyse scientifically.
+                <b>Test of detail</b> (voucher verification): pull the voucher listing, run samples, match each
+                to its bill.</p>
+              <p>Why sample at all? A <span class="num">₹400 cr</span> entity has too many transactions for
+                100%. Matching could be scripted, but a human spots which software an invoice came from (Tally
+                or not), and thereby fake / GST-inflated bills and siphoning. Sampling is <b>specific</b>
+                (biased), <b>attribute</b> (qualitative), or <b>MUS</b> (best for money comfort). MUS runs off
+                <b>materiality</b> (benchmark × factor) → <b>performance materiality</b> = tolerable
+                misstatement (65–75% of materiality): a <span class="num">₹10 cr</span> caption with a
+                <span class="num">₹2.5 cr</span> PM must be tested, misstatement below PM can be left.</p></div>
+            <div class="role"><span class="lbl">Agent's role</span>
+              <p>Run the trend/expectation engine, compute <b>materiality → PM → MUS</b> deterministically,
+                assist voucher-to-bill matching, and apply fake-invoice heuristics, always surfacing the
+                judgment call (e.g. possible siphoning) rather than concluding it.</p></div>
+          </div>
+          <div class="termrow"><span class="term">SAP</span><span class="term">ToD / voucher verification</span>
+            <span class="term">MUS</span><span class="term">materiality → PM</span>
+            <span class="term">tolerable misstatement</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="sid">I</div><div class="stem"></div></div>
+        <div class="body">
+          <h3>The grind, where AI earns its place</h3>
+          <p class="who">The jobs the associate named as the worst, "sabse ganda kaam"</p>
+          <div class="cols">
+            <div class="room"><span class="lbl">In the room</span>
+              <p><b>Bank-statement payment tracing</b>: an expense is booked, sits in trade payables or is paid,
+                and you verify the payment against the bank statement, entirely by hand, no automation exists
+                today. <b>IFC / test-of-controls documentation</b>: the most repetitive, boring, documentation-
+                heavy work. And the judgment layer, is the company siphoning? Gensol Engineering took investor
+                money and promoters bought personal flats, which substantive testing alone won't catch.</p></div>
+            <div class="role"><span class="lbl">Agent's role</span>
+              <p>This is the highest-value automation. A deterministic <b>bank-tracing matcher</b> (booked
+                payment ↔ bank line), IFC documentation drafting, and analytics that <b>flag</b> siphoning
+                patterns for the auditor's judgment. High leverage precisely because it's the manual grind.</p></div>
+          </div>
+          <div class="termrow"><span class="term hot">bank tracing</span><span class="term hot">IFC docs</span>
+            <span class="term">fake-invoice detection</span><span class="term">Gensol case</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="sid">J</div><div class="stem"></div></div>
+        <div class="body">
+          <h3>Work papers, review, sign-off</h3>
+          <p class="who">"If it isn't documented, the work wasn't done"</p>
+          <div class="cols">
+            <div class="room"><span class="lbl">In the room</span>
+              <p>The work paper records how comfort was taken on each number: borrowings of
+                <span class="num">₹15 cr</span>, why not 12, 13 or 20, traced to loan agreements and the HDFC
+                sanction letter down to the interest. Then the review chain: <b>senior review → comments →
+                resolve → partner review → partner signs</b>, and the partner must personally be comfortable.</p></div>
+            <div class="role"><span class="lbl">Agent's role</span>
+              <p>Draft each work paper with its evidence links already attached, and track review comments
+                through to resolution, so the reviewer sees the reasoning and the source in one place.</p></div>
+          </div>
+          <div class="termrow"><span class="term">work papers</span><span class="term">review comments</span>
+            <span class="term">partner sign-off</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="sid">K</div><div class="stem"></div></div>
+        <div class="body">
+          <h3>Corrections, opinion &amp; escalation</h3>
+          <p class="who">Advisory ends here: the human decides the opinion</p>
+          <div class="cols">
+            <div class="room"><span class="lbl">In the room</span>
+              <p>Unintentional misstatements get corrected via an adjustment entry (₹10 L shown as ₹8 L → a
+                ₹2 L differential). If management disputes it even after being shown the guidance note, the
+                auditor issues a <b>modified opinion</b>. Nothing proceeds without the signed report:
+                sign → board → financials approved → ROC filing.</p>
+              <p>Fraud escalates by threshold: under <span class="num">₹1 cr</span> → report to management /
+                <b>TCWG</b>; over <span class="num">₹1 cr</span> → letter to the <b>MCA</b>. A fact existing at
+                balance-sheet date that surfaces after signing triggers <b>SA 560</b>: notify management and
+                MCA, and place a paid newspaper notice, "do not rely on this report."</p></div>
+            <div class="role"><span class="lbl">Agent's role</span>
+              <p>Draft adjustment entries, provide decision-support for opinion modification (never deciding
+                it), and flag when a matter crosses the TCWG or MCA threshold or meets the SA 560 test, as
+                alerts for the CA.</p></div>
+          </div>
+          <div class="termrow"><span class="term">adjustment entry</span><span class="term hot">modified opinion</span>
+            <span class="term f">TCWG</span><span class="term f">MCA (&gt; ₹1 cr)</span>
+            <span class="term">SA 560</span></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<section id="spine">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">03</span><h2>The intelligence spine</h2></div>
+    <p class="sec-intro">The brief's flagship — recurring issues, knowledge graph, monitoring, pre-findings — is
+      not a separate product. It is what <b>accumulates</b> when the lifecycle runs across a client's years.
+      Every phase writes into audit memory; the spine reads memory and feeds next year's planning.</p>
+    <div class="spine">
+      <div class="sh">Accumulates per client, across years</div>
+      <div class="spine-row">
+        <div class="spine-node"><b>Store</b>Audit Memory<br><small style="color:var(--muted)">findings · RCM · controls · SOPs · owners · evidence</small></div>
+        <span class="arrow">→</span>
+        <div class="spine-node"><b>Link</b>Knowledge Graph<br><small style="color:var(--muted)">recurring issues across years / functions</small></div>
+        <span class="arrow">→</span>
+        <div class="spine-node"><b>Watch</b>Monitoring<br><small style="color:var(--muted)">drift · control fatigue · override normalisation</small></div>
+        <span class="arrow">→</span>
+        <div class="spine-node"><b>Foresee</b>Predictive<br><small style="color:var(--muted)">pre-findings · risk trajectory · decay</small></div>
+        <span class="arrow">→</span>
+        <div class="spine-node"><b>Report</b>Health Score<br><small style="color:var(--muted)">board pack · governance vitality</small></div>
+      </div>
+      <div class="feedback"><span class="fb">↩ feedback</span>
+        <span>Last year's findings + recurring patterns become inputs to <b>this year's P4 planning and P5
+          risk assessment</b> — retrospective assurance turns into forward-looking, prioritised scope.</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="layers">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">04</span><h2>Layered architecture</h2></div>
+    <p class="sec-intro">Five layers. The two seams — the <b>Model Gateway</b> and the <b>Data-boundary layer</b> —
+      are the single place cloud inference is later swapped for on-prem, without touching any agent above.</p>
+    <div class="stack">
+      <div class="layer">
+        <div class="lh"><span class="tag">Presentation</span><span class="ld">what the CA sees</span></div>
+        <div class="chips">
+          <span class="chip">Engagement workspace</span><span class="chip">Audit-memory search</span>
+          <span class="chip">Knowledge-graph explorer</span><span class="chip">Health score</span>
+          <span class="chip">Pre-finding alerts</span><span class="chip">Board pack export</span>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="lh"><span class="tag">Agents · phases 1–9</span><span class="ld">each output = claim + evidence + rationale</span></div>
+        <div class="chips">
+          <span class="chip">Scope</span><span class="chip">Acceptance/Plan</span><span class="chip">PBC</span>
+          <span class="chip">Risk planning</span><span class="chip">RCM / walkthrough</span>
+          <span class="chip">Control testing</span><span class="chip">Substantive</span>
+          <span class="chip">Findings / workpapers</span><span class="chip">Review / report</span>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="lh"><span class="tag">Shared services</span><span class="ld">reused by every agent</span></div>
+        <div class="chips">
+          <span class="chip n">Retrieval (grounded RAG)</span><span class="chip n">Audit-Memory store</span>
+          <span class="chip n">Knowledge graph</span><span class="chip n">Sampling &amp; scoring (deterministic)</span>
+          <span class="chip n">Document parsing (PDF · XBRL · DOCX)</span>
+        </div>
+      </div>
+      <div class="flowline">▲ everything above stays inside the boundary · only this gate crosses it ▼</div>
+      <div class="layer peri">
+        <div class="lh"><span class="tag">◈ Confidentiality perimeter · per tenant</span><span class="ld">the swap seam</span></div>
+        <div class="chips">
+          <span class="chip">Data-boundary layer — redact · tenant-tag · log</span>
+          <span class="chip">Model Gateway — the only caller of an LLM</span>
+          <span class="chip">→ external LLM (today) / on-prem (later)</span>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="lh"><span class="tag">Storage · per-tenant isolated</span><span class="ld">encrypted at rest</span></div>
+        <div class="chips">
+          <span class="chip n">Documents (object store)</span><span class="chip n">Extracted entities (relational)</span>
+          <span class="chip n">Knowledge graph</span><span class="chip n">Vector index</span>
+          <span class="chip n">Immutable audit trail</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="data">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">05</span><h2>Data model</h2></div>
+    <p class="sec-intro">Two halves: the <b>tenancy hierarchy</b> that enforces isolation, and the <b>audit-domain
+      entities</b> that make the intelligence spine possible. Isolation is a property of every row — nothing is
+      queryable outside its tenant scope.</p>
+
+    <h3 style="margin-bottom:12px">Tenancy hierarchy</h3>
+    <div class="tenant">
+      <div class="trow l0"><div class="tbar"></div><span class="lvl">Tenant</span><span class="nm">Firm</span><span class="ds">the CA / audit firm — top isolation boundary</span></div>
+      <div class="trow l1"><span class="lvl">↳ Scope</span><span class="nm">Client (audited company)</span><span class="ds">memory &amp; patterns never cross clients</span></div>
+      <div class="trow l2"><span class="lvl">↳↳</span><span class="nm">Engagement (client × year)</span><span class="ds">one lifecycle run; carries prior-year links</span></div>
+      <div class="trow l3"><span class="lvl">↳↳↳</span><span class="nm">Audit area / process</span><span class="ds">HR, revenue, PPE, treasury…</span></div>
+    </div>
+
+    <h3 style="margin:28px 0 12px">Core audit-domain entities</h3>
+    <div class="grid g3">
+      <div class="entity"><div class="en">Finding</div><div class="ed">an observation raised during the engagement</div>
+        <div class="fields">
+          <div class="fld"><span class="fk">severity</span><span class="fv">high / med / low</span></div>
+          <div class="fld"><span class="fk">root_cause</span><span class="fv">extracted, classified</span></div>
+          <div class="fld"><span class="fk">recommendation</span><span class="fv">+ remediation, owner, timeline</span></div>
+          <div class="fld"><span class="fk">evidence_refs</span><span class="fv">→ source doc + location</span></div>
+          <div class="fld"><span class="fk">links</span><span class="fv"><span class="rel">→ Control</span> <span class="rel">→ prior Finding</span></span></div>
+        </div></div>
+      <div class="entity"><div class="en">Risk</div><div class="ed">a risk of material misstatement / process risk</div>
+        <div class="fields">
+          <div class="fld"><span class="fk">process_point</span><span class="fv">where it arises</span></div>
+          <div class="fld"><span class="fk">likelihood</span><span class="fv">× impact</span></div>
+          <div class="fld"><span class="fk">links</span><span class="fv"><span class="rel">→ Control</span> <span class="rel">→ Process</span></span></div>
+        </div></div>
+      <div class="entity"><div class="en">Control</div><div class="ed">a control mitigating a risk (from the RCM)</div>
+        <div class="fields">
+          <div class="fld"><span class="fk">type</span><span class="fv">manual / automated</span></div>
+          <div class="fld"><span class="fk">owner</span><span class="fv">control owner</span></div>
+          <div class="fld"><span class="fk">di_result</span><span class="fv">design &amp; implementation</span></div>
+          <div class="fld"><span class="fk">toe_result</span><span class="fv">effectiveness + sample</span></div>
+        </div></div>
+      <div class="entity"><div class="en">Process</div><div class="ed">a business process (walkthrough subject)</div>
+        <div class="fields">
+          <div class="fld"><span class="fk">owner</span><span class="fv">e.g. HR head, treasury</span></div>
+          <div class="fld"><span class="fk">walkthrough</span><span class="fv">narrative start→end</span></div>
+          <div class="fld"><span class="fk">risk_points</span><span class="fv"><span class="rel">→ Risk[]</span></span></div>
+        </div></div>
+      <div class="entity"><div class="en">SOP / Policy</div><div class="ed">governance artefact, versioned</div>
+        <div class="fields">
+          <div class="fld"><span class="fk">version</span><span class="fv">+ change justification</span></div>
+          <div class="fld"><span class="fk">maps_to</span><span class="fv"><span class="rel">→ Control[]</span></span></div>
+          <div class="fld"><span class="fk">status</span><span class="fv">current / outdated / gap</span></div>
+        </div></div>
+      <div class="entity"><div class="en">Evidence / WorkPaper</div><div class="ed">the traceability anchor</div>
+        <div class="fields">
+          <div class="fld"><span class="fk">source_doc</span><span class="fv">file + page/cell/tag</span></div>
+          <div class="fld"><span class="fk">produced_by</span><span class="fv">which agent + phase</span></div>
+          <div class="fld"><span class="fk">backs</span><span class="fv"><span class="rel">← every claim</span></span></div>
+        </div></div>
+    </div>
+  </div>
+</section>
+
+<section id="components">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">06</span><h2>Components &amp; boundaries</h2></div>
+    <p class="sec-intro tight">Each unit has one job, a defined interface, and clear dependencies — so it can be
+      built and tested alone. Agents never call an LLM directly; they call shared services, which call the gateway.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Component</th><th>What it does</th><th>Depends on</th></tr></thead>
+        <tbody>
+          <tr><td><b>Phase agents (P1–P9)</b></td><td>Run one lifecycle step; emit structured artifacts as
+            <span class="k">{claim, evidence_refs, rationale}</span>.</td><td>Shared services only</td></tr>
+          <tr><td><b>Retrieval</b></td><td>Grounded RAG over the engagement's own documents; returns passages with
+            locations so outputs can cite them.</td><td>Vector index · Doc store</td></tr>
+          <tr><td><b>Audit-Memory store</b></td><td>Persist &amp; query findings / controls / risks across a client's
+            years; the spine's substrate.</td><td>Relational + graph store</td></tr>
+          <tr><td><b>Knowledge graph</b></td><td>Link risk ↔ control ↔ process ↔ finding; surface recurring issues
+            and cross-year connections.</td><td>Audit-Memory store</td></tr>
+          <tr><td><b>Sampling &amp; scoring</b></td><td>Deterministic MUS / attribute sampling, materiality math,
+            health scoring. No LLM.</td><td>—</td></tr>
+          <tr><td><b>Document parsing</b></td><td>PDF, XBRL (both <span class="k">in-bse-fin</span> &amp;
+            <span class="k">in-capmkt</span> namespaces), DOCX, HTM → normalised text + tables.</td><td>—</td></tr>
+          <tr><td><b>Data-boundary layer</b></td><td>Redact identifiers, tag tenant, log every byte that will leave
+            the perimeter.</td><td>—</td></tr>
+          <tr><td><b>Model Gateway</b></td><td>The <em>only</em> caller of an LLM. Swappable: cloud today, on-prem
+            later. Records prompt/response hashes to the audit trail.</td><td>Data-boundary layer</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="perimeter">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">07</span><h2>Confidentiality perimeter</h2></div>
+    <p class="sec-intro">The interview made this the first-class constraint: UPSI on listed companies, data that
+      cannot be forwarded even within the auditor's own team, and a real client whose financials leaked after being
+      pasted into ChatGPT. So exactly one path leaves the boundary, and it is narrow, redacting, and logged.</p>
+    <div class="perimeter">
+      <div class="pt">◈ Per-tenant boundary — inside stays inside</div>
+      <div class="gate">
+        <div class="box"><b>Agents + data</b><small>documents, extracted entities, memory, graph</small></div>
+        <div class="ar">→</div>
+        <div class="box"><b>Data-boundary layer</b><small>redact identifiers · attach tenant tag · write to audit log</small></div>
+        <div class="ar">→</div>
+        <div class="box ext"><b>Model Gateway → LLM</b><small>cloud today · on-prem / VPC later · same interface</small></div>
+      </div>
+      <div class="note"><span class="ni">→</span><span>Only redacted, tenant-scoped prompts cross. The response
+        returns through the same gate and is re-associated with the engagement inside the boundary.</span></div>
+      <div class="note"><span class="ni">↩</span><span>Every crossing is written to the <b>immutable audit trail</b>
+        with a hash — satisfying "maintain a complete audit trail of system decisions and outputs."</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="determinism">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">08</span><h2>Determinism &amp; explainability</h2></div>
+    <p class="sec-intro tight">The brief demands reproducibility; Mahendra confirmed KPMG Clara's sampling is
+      "logic-based, barely any AI." So we split the work: deterministic code owns anything that must reproduce,
+      the LLM owns language, and its output is always grounded in retrieved evidence.</p>
+    <div class="split">
+      <div class="col det">
+        <div class="ct">Deterministic layer</div>
+        <div class="cs">Reproducible. No model. Unit-tested against fixtures.</div>
+        <ul>
+          <li>MUS &amp; attribute sampling, sample selection</li>
+          <li>Materiality &amp; performance-materiality math</li>
+          <li>Recalculations (depreciation, interest, bank tracing matches)</li>
+          <li>Companies Act form ↔ compliance mapping (PAS-3, MGT-7…)</li>
+          <li>Governance health score &amp; control-vitality indicators</li>
+        </ul>
+      </div>
+      <div class="col llm">
+        <div class="ct">LLM layer</div>
+        <div class="cs">Language only. Always grounded, always cited.</div>
+        <ul>
+          <li>Extract findings, root causes, recommendations from documents</li>
+          <li>Draft engagement letters, walkthrough narratives, reports</li>
+          <li>Classify &amp; tag process / control / owner / severity</li>
+          <li>Summarise for board packs</li>
+          <li>Never: approve, override, suppress, or conclude fraud</li>
+        </ul>
+      </div>
+    </div>
+    <div class="rule">
+      <b>The invariant:</b> every agent output is <span class="k">{claim, evidence_refs[], rationale}</span>.
+      A claim with no evidence reference is a bug, not a finding — it is dropped before it reaches the CA.
+    </div>
+    <span class="outshape">reviewable · explainable · reproducible · traceable</span>
+  </div>
+</section>
+
+<section id="tools">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">09</span><h2>The tools they use today</h2></div>
+    <p class="sec-intro">What the associate actually opens day to day. This is the ground the agent has to fit:
+      it must speak <b>Excel</b>, respect that firms trust <b>logic-based</b> computation over "AI magic," and
+      export into the formats deliverables already live in. We complement this stack, we don't ask a CA to
+      abandon it.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Tool today</th><th>What it's used for</th><th>Where the agent fits</th></tr></thead>
+        <tbody>
+          <tr><td><b>Excel</b></td><td>Almost everything, the default surface for all working numbers.</td>
+            <td>Import and export Excel; outputs must be Excel-shaped, not a walled UI.</td></tr>
+          <tr><td><b>KPMG Clara (KCw)</b></td><td>The audit file; <span class="k">MUS</span> runs here. "AI is on
+            it, but it's logic-based sampling, barely any AI."</td>
+            <td>Match Clara's <b>deterministic</b> sampling, then add grounded extraction and drafting Clara lacks.</td></tr>
+          <tr><td><b>Microsoft Copilot</b></td><td>The only general AI licensed, used ad hoc.</td>
+            <td>Shows appetite for AI, and the confidentiality ceiling: no pasting client data into open tools.</td></tr>
+          <tr><td><b>Power BI</b></td><td>Dashboards for analysis, revenue dumps by customer, geography, product category.</td>
+            <td>Feed substantive-analytical outputs and the governance health score as BI-ready tables.</td></tr>
+          <tr><td><b>Adobe Acrobat · Word · PowerPoint</b></td><td>Reading PDFs, drafting reports and board decks.</td>
+            <td>Export work papers and reports to Word / PDF; board packs to PPT.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="readcol" style="margin-top:16px;font-size:.9rem;color:var(--muted)">The takeaway: there is no
+      real, agentic AI in the workflow yet, and no automation at all for the grind (bank tracing, IFC docs). That
+      gap is the opening, provided we honour determinism and the confidentiality perimeter.</p>
+  </div>
+</section>
+
+<section id="stack">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">10</span><h2>Build order &amp; stack</h2></div>
+    <p class="sec-intro">From zero, in lifecycle order. Ship one phase agent at a time, each writing into the memory
+      spine so the intelligence layer has something to stand on by the time we build it.</p>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Stack (extends the Python base)</h3>
+        <p style="color:var(--ink-soft);font-size:.9rem">
+          <b>Backend:</b> Python · FastAPI.<br>
+          <b>Model access:</b> Anthropic (Claude) behind the Model Gateway — one swappable seam.<br>
+          <b>Parsing:</b> PDF text layer, Arelle for XBRL (both namespaces), python-docx.<br>
+          <b>Stores:</b> object store (docs) · relational (entities + audit trail) · graph (knowledge graph) ·
+          vector index (retrieval).<br>
+          <b>Frontend:</b> engagement workspace + document renderers, Markdown / PDF export.</p>
+      </div>
+      <div class="card">
+        <h3>Sequence</h3>
+        <p style="color:var(--ink-soft);font-size:.9rem">
+          <b>1.</b> Shared spine skeleton: parsing, gateway, boundary layer, memory schema, audit trail.<br>
+          <b>2.</b> <b>P1 Engagement</b> — richest sample data, immediate value.<br>
+          <b>3.</b> P3 PBC + P4 planning over real financials (XBRL / AR).<br>
+          <b>4.</b> P5–P6 control work once we source SOP / RCM samples.<br>
+          <b>5.</b> P7–P9 substantive, findings, reporting.<br>
+          <b>6.</b> Turn on the spine: graph → recurring issues → pre-findings once ≥2 years of memory exist.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="open">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">11</span><h2>Open decisions</h2></div>
+    <p class="sec-intro tight">Honest gaps to resolve before or during the plan — flagged rather than papered over.</p>
+    <div class="qlist">
+      <div class="q"><span class="qi">Q1</span><span class="qt"><b>Sample-data gap.</b> We have front-of-engagement
+        data (financials, engagement letters, identity) but no historical <em>internal-audit reports</em>, SOPs, or
+        RCMs — exactly what P5, P6, P8 and the whole intelligence spine need. Source or synthesise these before P5.</span></div>
+      <div class="q"><span class="qi">Q2</span><span class="qt"><b>Materiality for internal audit.</b> Materiality /
+        performance materiality is a statutory-audit concept for the opinion. For internal audit, P4 should likely be
+        risk-based scoring rather than a materiality number — confirm the adaptation.</span></div>
+      <div class="q"><span class="qi">Q3</span><span class="qt"><b>Graph store choice.</b> A dedicated graph DB vs.
+        modelling relationships in the relational store. Defer until the entity model is exercised by P1–P4.</span></div>
+      <div class="q"><span class="qi">Q4</span><span class="qt"><b>Redaction fidelity.</b> How aggressively the
+        data-boundary layer redacts before the gateway, and whether that degrades extraction quality — needs a spike.</span></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Internal AI Audit Agent · System Architecture · v0.1</span>
+    <span>Design draft — for review, not yet approved</span>
+  </div>
+</footer>
